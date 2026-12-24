@@ -12,13 +12,14 @@ constexpr uint32_t kMagic = 0x494D504Cu;  // "LPMI"
 constexpr uint32_t kVersion = 1;
 constexpr uint32_t kRingSize = 4096;      // power of two
 constexpr wchar_t kMapName[] = L"Local\\LeapMIDI.Ring.v1";
-constexpr wchar_t kEventName[2][32] = {L"Local\\LeapMIDI.Even.v1", L"Local\\LeapMIDI.Odd.v1"};
+constexpr wchar_t kEventName[] = L"Local\\LeapMIDI.Batch0.v1";  // the 0 is replaced by 0..7
+constexpr uint32_t kEvents = 8;           // power of two
 
 struct Ring {
     volatile LONG magic;
     volatile LONG version;
     volatile LONG head;       // total messages published (wraps)
-    volatile LONG batch;      // total batches published; its parity selects the event
+    volatile LONG batch;      // total batches published; modulo kEvents it selects the event
     volatile LONG listeners;  // MIDI inputs currently started (informational)
     LONG reserved[11];
     volatile LONG msgs[kRingSize];  // short MIDI messages, packed as for midiOutShortMsg
@@ -48,8 +49,15 @@ public:
         map_ = CreateFileMappingW(INVALID_HANDLE_VALUE, sec.get(), PAGE_READWRITE, 0, sizeof(Ring), kMapName);
         if (!map_) return false;
         ring_ = static_cast<Ring*>(MapViewOfFile(map_, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(Ring)));
-        for (int i = 0; i < 2; i++) ev_[i] = CreateEventW(sec.get(), TRUE, FALSE, kEventName[i]);
-        if (!ring_ || !ev_[0] || !ev_[1]) {
+        bool ok = ring_ != nullptr;
+        for (uint32_t i = 0; i < kEvents; i++) {
+            wchar_t name[32];
+            lstrcpynW(name, kEventName, 32);
+            name[lstrlenW(name) - 4] = static_cast<wchar_t>(L'0' + i);
+            ev_[i] = CreateEventW(sec.get(), TRUE, FALSE, name);
+            ok = ok && ev_[i];
+        }
+        if (!ok) {
             close();
             return false;
         }
@@ -80,20 +88,22 @@ public:
             InterlockedExchange(&ring_->msgs[(head + i) % kRingSize], static_cast<LONG>(msgs[i]));
         InterlockedExchange(&ring_->head, static_cast<LONG>(head + n));
         const uint32_t batch = static_cast<uint32_t>(InterlockedIncrement(&ring_->batch));
-        ResetEvent(ev_[(batch + 1) & 1]);
-        SetEvent(ev_[batch & 1]);
+        // Each event stays signalled for the next few batches, so a reader that was
+        // between its check and its wait still sees it.
+        ResetEvent(ev_[(batch + kEvents / 2) % kEvents]);
+        SetEvent(ev_[batch % kEvents]);
     }
 
-    // Reader. Waits until a batch after `batch` is published. The timeout covers the
-    // rare case of two batches landing between the caller's check and this wait.
+    // Reader. Waits until a batch after `batch` is published. The timeout is
+    // only a safety net for a reader that fell several batches behind.
     void wait(uint32_t batch, HANDLE stop, DWORD timeoutMs) {
-        HANDLE h[2] = {stop, ev_[(batch + 1) & 1]};
+        HANDLE h[2] = {stop, ev_[(batch + 1) % kEvents]};
         WaitForMultipleObjects(2, h, FALSE, timeoutMs);
     }
 
 private:
     HANDLE map_ = nullptr;
-    HANDLE ev_[2] = {nullptr, nullptr};
+    HANDLE ev_[kEvents] = {};
     Ring* ring_ = nullptr;
 };
 

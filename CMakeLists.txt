@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(LeapMIDI LANGUAGES CXX)
+project(LeapMIDI VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,6 +17,17 @@ endif()
 
 set(LEAPMIDI_DRIVER32 "" CACHE FILEPATH "32-bit leapmidi.dll (from a separate x86 build) to embed in the exe")
 
+enable_testing()
+add_library(leapcore STATIC src/core/leap_protocol.cpp src/core/tracker.cpp src/core/simulator.cpp src/core/instrument.cpp
+  src/core/scanner.cpp)
+find_package(Threads REQUIRED)
+target_link_libraries(leapcore PUBLIC Threads::Threads)
+add_executable(core_tests tests/core_tests.cpp)
+target_link_libraries(core_tests PRIVATE leapcore)
+foreach(group protocol tracker tracker-start instrument end-to-end scanner scanner-reversed)
+  add_test(NAME core-${group} COMMAND core_tests ${group})
+endforeach()
+
 if(WIN32)
   add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
   if(MINGW)
@@ -32,4 +43,38 @@ if(WIN32)
 
   add_executable(midi_listen tests/midi_listen.cpp)
   target_link_libraries(midi_listen PRIVATE winmm advapi32)
+
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(APP_LIBS leapcore winmm advapi32 shell32 user32 gdi32 comctl32 comdlg32 ole32 oleaut32 strmiids setupapi cfgmgr32 uuid)
+
+    enable_language(RC)
+    set(LEAPMIDI_SOURCE ${CMAKE_CURRENT_SOURCE_DIR})
+    file(TO_CMAKE_PATH "${LEAPMIDI_DRIVER32}" LEAPMIDI_DRIVER32)
+    if(LEAPMIDI_DRIVER32)
+      set(LEAPMIDI_HAVE32 1)
+    else()
+      set(LEAPMIDI_HAVE32 0)
+      message(WARNING "LEAPMIDI_DRIVER32 is not set: this exe will not be able to install the MIDI port")
+    endif()
+    # Copied to a fixed place so that the resource script can name it.
+    set(LEAPMIDI_DLL64 ${CMAKE_CURRENT_BINARY_DIR}/embed/leapmidi64.dll)
+    configure_file(src/app/app.rc.in ${CMAKE_CURRENT_BINARY_DIR}/app.rc @ONLY)
+    add_custom_command(OUTPUT ${LEAPMIDI_DLL64}
+      COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:leapmidi> ${LEAPMIDI_DLL64} DEPENDS leapmidi)
+    set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/app.rc PROPERTIES OBJECT_DEPENDS "${LEAPMIDI_DLL64};${LEAPMIDI_DRIVER32}")
+    add_executable(LeapMIDI WIN32 src/app/main.cpp src/app/engine.cpp src/app/camera.cpp src/app/midi_out.cpp
+      src/app/driver_install.cpp src/app/log.cpp ${CMAKE_CURRENT_BINARY_DIR}/app.rc ${LEAPMIDI_DLL64})
+    target_include_directories(LeapMIDI PRIVATE src/app)
+    target_compile_definitions(LeapMIDI PRIVATE LEAPMIDI_VERSION="${PROJECT_VERSION}")
+    target_link_libraries(LeapMIDI PRIVATE ${APP_LIBS})
+    if(MSVC)
+      target_link_options(LeapMIDI PRIVATE /MANIFEST:NO)
+    else()
+      target_link_options(LeapMIDI PRIVATE -municode)
+    endif()
+
+    add_executable(camera_test tests/camera_test.cpp src/app/camera.cpp src/app/log.cpp)
+    target_link_libraries(camera_test PRIVATE ${APP_LIBS})
+    add_test(NAME camera COMMAND camera_test)
+  endif()
 endif()

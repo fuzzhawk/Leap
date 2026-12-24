@@ -161,7 +161,8 @@ std::wstring uninstallElevated() {
 bool runElevated(bool install, void* owner) {
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    SHELLEXECUTEINFOW si{sizeof si};
+    SHELLEXECUTEINFOW si{};
+    si.cbSize = sizeof si;
     si.fMask = SEE_MASK_NOCLOSEPROCESS;
     si.hwnd = static_cast<HWND>(owner);
     si.lpVerb = L"runas";

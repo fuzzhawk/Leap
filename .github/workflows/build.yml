@@ -1,26 +1,74 @@
 name: build
 on:
   push:
+  pull_request:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write   # only used to attach the exe to a release when a v* tag is pushed
 jobs:
   windows:
     runs-on: windows-2022
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      # Music programs come in 32 and 64 bit, and each loads its own copy of the MIDI port.
       - name: Build
         shell: pwsh
         run: |
-          cmake -B build32 -A Win32; cmake --build build32 --config Release
-          cmake -B build64 -A x64; cmake --build build64 --config Release
-      - name: Probe Drivers32
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          cmake -B build32 -A Win32
+          cmake --build build32 --config Release --parallel --target leapmidi midi_listen
+          cmake -B build64 -A x64 "-DLEAPMIDI_DRIVER32=$PWD/build32/Release/leapmidi.dll"
+          cmake --build build64 --config Release --parallel
+
+      - name: Test tracking, instruments, scanner and camera code
+        run: ctest --test-dir build64 -C Release --output-on-failure --parallel 4
+
+      - name: Test the virtual MIDI port through Windows
         shell: pwsh
         run: |
-          reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32"
-          Copy-Item build64/Release/leapmidi.dll C:\Windows\System32\
-          Copy-Item build32/Release/leapmidi.dll C:\Windows\SysWOW64\
-          foreach ($v in 64,32) { reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32" /v midi1 /t REG_SZ /d leapmidi.dll /f /reg:$v }
-          build64/Release/midi_listen.exe --selftest; $a=$LASTEXITCODE
-          build32/Release/midi_listen.exe --selftest; $b=$LASTEXITCODE
-          if ($a -or $b) { exit 1 }
+          function Run($exe, $list) { $p = Start-Process $exe $list -NoNewWindow -PassThru -Wait; if ($p.ExitCode) { throw "$exe $list failed ($($p.ExitCode))" } }
+          $app = "$PWD/build64/Release/LeapMIDI.exe"
+          Run $app '--install-driver','--quiet'
+          Run $app '--install-driver','--quiet'   # again: must not register twice
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32'
+          $n = @((Get-ItemProperty $key).PSObject.Properties | Where-Object Value -eq 'leapmidi.dll').Count
+          if ($n -ne 1) { throw "registered $n times" }
+          Run build64/Release/midi_listen.exe '--selftest'
+          Run build32/Release/midi_listen.exe '--selftest'
+
+          # The whole app: simulated infrared pictures in, notes out, two programs listening.
+          $demo = Start-Process $app '--demo','--mode','0','--seconds','14' -PassThru
+          Start-Sleep 3
+          $a = Start-Process build64/Release/midi_listen.exe '--expect','8' -NoNewWindow -PassThru; $null = $a.Handle
+          $b = Start-Process build32/Release/midi_listen.exe '--expect','8' -NoNewWindow -PassThru; $null = $b.Handle
+          $a.WaitForExit(); $b.WaitForExit()
+          if ($a.ExitCode -or $b.ExitCode) { throw 'the demo was not received' }
+          if (-not $demo.WaitForExit(15000)) { $demo.Kill(); throw 'the app did not close' }
+
+          Run $app '--uninstall-driver','--quiet'
+          if (Test-Path C:\Windows\System32\leapmidi.dll) { throw 'the DLL was left behind' }
+          if (@((Get-ItemProperty $key).PSObject.Properties | Where-Object Value -eq 'leapmidi.dll').Count) { throw 'still registered' }
+
+      - name: Check that the exe needs nothing installed
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+          $deps = & $dumpbin /dependents build64/Release/LeapMIDI.exe build64/Release/leapmidi.dll build32/Release/leapmidi.dll | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+          $deps
+          if ($deps -match 'VCRUNTIME|MSVCP|ucrt|api-ms-win-crt') { throw 'needs a runtime library' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeapMIDI
+          path: build64/Release/LeapMIDI.exe
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME build64/Release/LeapMIDI.exe --title "LeapMIDI $env:GITHUB_REF_NAME" --generate-notes

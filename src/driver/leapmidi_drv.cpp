@@ -117,9 +117,13 @@ struct Port {
         h->dwFlags = (h->dwFlags & ~static_cast<DWORD>(MHDR_DONE)) | MHDR_INQUEUE;
         h->dwBytesRecorded = 0;
         h->lpNext = nullptr;
-        MIDIHDR** at = &buffers;
-        while (*at) at = &(*at)->lpNext;
-        *at = h;
+        if (!buffers) {
+            buffers = h;
+        } else {
+            MIDIHDR* last = buffers;
+            while (last->lpNext) last = last->lpNext;
+            last->lpNext = h;
+        }
         LeaveCriticalSection(&cs);
         return MMSYSERR_NOERROR;
     }
