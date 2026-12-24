@@ -4,6 +4,7 @@
 #include <cfgmgr32.h>
 #include <dshow.h>
 #include <dvdmedia.h>
+#include <mmsystem.h>
 #include <setupapi.h>
 #include <algorithm>
 #include <cstdio>
@@ -332,6 +333,7 @@ bool LeapCamera::waitFrame(Frame& out, int timeoutMs) {
 
 void LeapCamera::run() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    timeBeginPeriod(1);  // otherwise the short pauses while reading registers take 15 ms each
     int failed = 0;
     while (!stop_) {
         if (session(failed)) failed = 0;
@@ -339,6 +341,7 @@ void LeapCamera::run() {
         fps_ = 0;
         if (!sleepFor(failed ? 1200 : 200)) break;
     }
+    timeEndPeriod(1);
     CoUninitialize();
 }
 
