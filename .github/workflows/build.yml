@@ -1,0 +1,26 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: pwsh
+        run: |
+          cmake -B build32 -A Win32; cmake --build build32 --config Release
+          cmake -B build64 -A x64; cmake --build build64 --config Release
+      - name: Probe Drivers32
+        shell: pwsh
+        run: |
+          reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32"
+          Copy-Item build64/Release/leapmidi.dll C:\Windows\System32\
+          Copy-Item build32/Release/leapmidi.dll C:\Windows\SysWOW64\
+          foreach ($v in 64,32) { reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32" /v midi1 /t REG_SZ /d leapmidi.dll /f /reg:$v }
+          build64/Release/midi_listen.exe --selftest; $a=$LASTEXITCODE
+          build32/Release/midi_listen.exe --selftest; $b=$LASTEXITCODE
+          if ($a -or $b) { exit 1 }

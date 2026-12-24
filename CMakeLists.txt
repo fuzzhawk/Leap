@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.20)
+project(LeapMIDI LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+# Everything is linked statically: the exe must run on a bare Windows 10.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(MSVC)
+  add_compile_options(/W4 /utf-8 /permissive-)
+else()
+  add_compile_options(-Wall -Wextra)
+endif()
+
+set(LEAPMIDI_DRIVER32 "" CACHE FILEPATH "32-bit leapmidi.dll (from a separate x86 build) to embed in the exe")
+
+if(WIN32)
+  add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
+  if(MINGW)
+    add_link_options(-static)
+  endif()
+
+  add_library(leapmidi SHARED src/driver/leapmidi_drv.cpp src/driver/leapmidi.def)
+  set_target_properties(leapmidi PROPERTIES PREFIX "")
+  if(MINGW)
+    target_link_options(leapmidi PRIVATE -Wl,--enable-stdcall-fixup)
+  endif()
+  target_link_libraries(leapmidi PRIVATE winmm advapi32)
+
+  add_executable(midi_listen tests/midi_listen.cpp)
+  target_link_libraries(midi_listen PRIVATE winmm advapi32)
+endif()
