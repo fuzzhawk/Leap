@@ -38,6 +38,8 @@ controller is sent.
 
 If something is off:
 
+- **The button says *Repair port*:** Windows 10 sometimes rebuilds its list of MIDI drivers, for example at start-up, and drops
+  LeapMIDI from it. Press the button, then restart the music program.
 - **Left and right are swapped:** tick *Flip left-right*.
 - **Hands appear that are not there** (lamp, sun, shelf above): take your hands away and press *Learn the empty background
   again*. In a room with sunlight, tick *Sunny room*.
@@ -74,7 +76,8 @@ best; shiny, black, transparent or perfectly plain ones do not, unless dusted wi
   zoom, contrast and sharpness. Firmware 1.7.0 and older stays silent until it gets a short handshake through that window;
   LeapMIDI performs it every time. It never changes the firmware.
 - **The MIDI port is a small DLL**, embedded in the exe. Windows loads it into each program that uses MIDI, from the `Drivers32`
-  list in the registry. It is not a kernel driver, so it needs no signing. *Remove port* takes it out again. Programs that only use
+  list in the registry. It is not a kernel driver, so it needs no signing. That list has nine places, and Windows often
+  fills them with repeats of its own `wdmaud.drv`; LeapMIDI then borrows one repeat. *Remove port* puts everything back. Programs that only use
   the newer Windows (WinRT) MIDI interface will not see it; those can be reached through any other MIDI output instead.
 - **Hand tracking** is plain image processing, with no trained model: bright regions, the largest circle that fits as the palm, and
   its shift between the two eyes as the height. It follows palms and hand opening well, not individual finger joints.

@@ -46,6 +46,7 @@ struct App {
     PlayView play;
     ScanView scanView;
     std::vector<HWND> pageControls[2];
+    driver::State port = driver::State::NotInstalled;
     std::string outputs;   // list shown in the combo, to notice changes
     HWND help = nullptr, scanText = nullptr, status = nullptr, midi = nullptr;
     // Mesh preview.
@@ -107,7 +108,8 @@ std::string report() {
     s += std::string("Leap on USB: ") + (usb.present ? "yes" : "no") + "\r\n" + usb.text;
     s += "Cameras:\r\n" + cameraList();
     s += std::string("Camera access blocked in Windows settings: ") + (cameraAccessDenied() ? "yes" : "no") + "\r\n";
-    s += std::string("Virtual MIDI port installed: ") + (driver::installed() ? (driver::upToDate() ? "yes" : "yes, other version") : "no") + "\r\nMIDI outputs:\r\n";
+    s += std::string("Virtual MIDI port installed: ") + std::vector<const char*>{"no", "removed by Windows", "yes, other version", "yes"}[static_cast<size_t>(driver::state())] +
+         "\r\nWindows MIDI driver slots:\r\n" + driver::slotList() + "MIDI outputs:\r\n";
     for (const auto& o : MidiOut::list()) s += "  " + o + "\r\n";
     s += "MIDI inputs:\r\n";
     for (UINT i = 0; i < midiInGetNumDevs(); i++) {
@@ -226,7 +228,9 @@ void refreshOutputs() {
 }
 
 void refreshInstallButton() {
-    SetWindowTextW(item(kInstall), !driver::installed() ? L"Install port" : driver::upToDate() ? L"Remove port" : L"Update port");
+    g.port = driver::state();
+    const wchar_t* t[] = {L"Install port", L"Repair port", L"Update port", L"Remove port"};
+    SetWindowTextW(item(kInstall), t[static_cast<int>(g.port)]);
 }
 
 void refreshModeHelp() {
@@ -659,7 +663,10 @@ void tick() {
         }
     }
     setText(g.status, wide(g.engine.status()));
-    setText(g.midi, g.page == Page::Play ? wide(g.engine.midiStatus()) : L"");
+    std::wstring midi = wide(g.engine.midiStatus());
+    if (g.settings.output == kVirtualPort && g.port == driver::State::NotInstalled) midi = L"Press Install port so that music programs can see LeapMIDI.";
+    if (g.settings.output == kVirtualPort && g.port == driver::State::Removed) midi = L"Windows dropped the LeapMIDI port from its list. Press Repair port.";
+    setText(g.midi, g.page == Page::Play ? midi : L"");
     const RECT canvas = rc(0, 0, kCanvasW, kClientH);
     InvalidateRect(g.wnd, &canvas, FALSE);
 }
@@ -681,7 +688,7 @@ void saveMesh(bool stl) {
 }
 
 void installClicked() {
-    const bool remove = driver::installed() && driver::upToDate();
+    const bool remove = driver::state() == driver::State::Ready;
     if (remove && MessageBoxW(g.wnd, L"Remove the LeapMIDI virtual port from Windows?", L"LeapMIDI", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
     const bool ok = driver::runElevated(!remove, g.wnd);
     refreshInstallButton();

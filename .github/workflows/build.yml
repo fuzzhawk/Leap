@@ -26,29 +26,7 @@ jobs:
 
       - name: Test the virtual MIDI port through Windows
         shell: pwsh
-        run: |
-          function Run($exe, $list) { $p = Start-Process $exe $list -NoNewWindow -PassThru -Wait; if ($p.ExitCode) { throw "$exe $list failed ($($p.ExitCode))" } }
-          $app = "$PWD/build64/Release/LeapMIDI.exe"
-          Run $app '--install-driver','--quiet'
-          Run $app '--install-driver','--quiet'   # again: must not register twice
-          $key = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Drivers32'
-          $n = @((Get-ItemProperty $key).PSObject.Properties | Where-Object Value -eq 'leapmidi.dll').Count
-          if ($n -ne 1) { throw "registered $n times" }
-          Run build64/Release/midi_listen.exe '--selftest'
-          Run build32/Release/midi_listen.exe '--selftest'
-
-          # The whole app: simulated infrared pictures in, notes out, two programs listening.
-          $demo = Start-Process $app '--demo','--mode','0','--seconds','14' -PassThru
-          Start-Sleep 3
-          $a = Start-Process build64/Release/midi_listen.exe '--expect','8' -NoNewWindow -PassThru; $null = $a.Handle
-          $b = Start-Process build32/Release/midi_listen.exe '--expect','8' -NoNewWindow -PassThru; $null = $b.Handle
-          $a.WaitForExit(); $b.WaitForExit()
-          if ($a.ExitCode -or $b.ExitCode) { throw 'the demo was not received' }
-          if (-not $demo.WaitForExit(15000)) { $demo.Kill(); throw 'the app did not close' }
-
-          Run $app '--uninstall-driver','--quiet'
-          if (Test-Path C:\Windows\System32\leapmidi.dll) { throw 'the DLL was left behind' }
-          if (@((Get-ItemProperty $key).PSObject.Properties | Where-Object Value -eq 'leapmidi.dll').Count) { throw 'still registered' }
+        run: tests/port_test.ps1
 
       - name: Check that the exe needs nothing installed
         shell: pwsh
