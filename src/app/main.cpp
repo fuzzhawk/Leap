@@ -462,11 +462,11 @@ void drawPlay(HDC dc) {
         text(dc, b, tag, c, DT_CENTER | DT_VCENTER | DT_SINGLELINE, g.fine);
     }
 
-    if (v.learningBackground)
-        text(dc, L"Learning the background: keep your hands away", {im.left, im.top + S(12), im.right, im.top + S(40)}, kInk, DT_CENTER | DT_SINGLELINE, g.bold);
-    else if (g.engine.source() == Source::Leap && !g.engine.leapStreaming()) {
+    if (g.engine.source() == Source::Leap && !g.engine.leapStreaming()) {
         RECT r = {im.left + S(60), im.top + S(170), im.right - S(60), im.bottom - S(60)};
         text(dc, wide(g.engine.status()) + L"\n\nNo Leap at hand? Choose Demo or Mouse at the lower right to try the instruments.", r, kInk, DT_CENTER | DT_WORDBREAK, g.bold);
+    } else if (v.learningBackground) {
+            text(dc, L"Learning the background: keep your hands away", {im.left, im.top + S(12), im.right, im.top + S(40)}, kInk, DT_CENTER | DT_SINGLELINE, g.bold);
     }
     if (v.learningCc)
         text(dc, L"Sending only this controller: click Learn / MIDI map in your music program now",
