@@ -37,7 +37,7 @@ enum Id {
 struct App {
     HINSTANCE inst = nullptr;
     HWND wnd = nullptr;
-    HFONT font = nullptr, bold = nullptr, small = nullptr;
+    HFONT font = nullptr, bold = nullptr, fine = nullptr;
     double scale = 1;
     Engine engine;
     Settings settings;
