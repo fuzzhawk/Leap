@@ -34,12 +34,13 @@ if(WIN32)
     add_link_options(-static)
   endif()
 
-  add_library(leapmidi SHARED src/driver/leapmidi_drv.cpp src/driver/leapmidi.def)
-  set_target_properties(leapmidi PROPERTIES PREFIX "")
+  # Not named "leapmidi": Windows would confuse its project files with LeapMIDI's.
+  add_library(midi_port SHARED src/driver/leapmidi_drv.cpp src/driver/leapmidi.def)
+  set_target_properties(midi_port PROPERTIES PREFIX "" OUTPUT_NAME leapmidi)
   if(MINGW)
-    target_link_options(leapmidi PRIVATE -Wl,--enable-stdcall-fixup)
+    target_link_options(midi_port PRIVATE -Wl,--enable-stdcall-fixup)
   endif()
-  target_link_libraries(leapmidi PRIVATE winmm advapi32)
+  target_link_libraries(midi_port PRIVATE winmm advapi32)
 
   add_executable(midi_listen tests/midi_listen.cpp)
   target_link_libraries(midi_listen PRIVATE winmm advapi32)
@@ -60,7 +61,7 @@ if(WIN32)
     set(LEAPMIDI_DLL64 ${CMAKE_CURRENT_BINARY_DIR}/embed/leapmidi64.dll)
     configure_file(src/app/app.rc.in ${CMAKE_CURRENT_BINARY_DIR}/app.rc @ONLY)
     add_custom_command(OUTPUT ${LEAPMIDI_DLL64}
-      COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:leapmidi> ${LEAPMIDI_DLL64} DEPENDS leapmidi)
+      COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:midi_port> ${LEAPMIDI_DLL64} DEPENDS midi_port)
     set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/app.rc PROPERTIES OBJECT_DEPENDS "${LEAPMIDI_DLL64};${LEAPMIDI_DRIVER32}")
     add_executable(LeapMIDI WIN32 src/app/main.cpp src/app/engine.cpp src/app/camera.cpp src/app/midi_out.cpp
       src/app/driver_install.cpp src/app/log.cpp ${CMAKE_CURRENT_BINARY_DIR}/app.rc ${LEAPMIDI_DLL64})

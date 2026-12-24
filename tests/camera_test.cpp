@@ -245,7 +245,7 @@ HRESULT STDMETHODCALLTYPE Pin::QueryPinInfo(PIN_INFO* i) {
 
 void Pin::stream() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    std::vector<uint8_t> small, frame;
+    std::vector<uint8_t> picture, frame;
     uint32_t n = 0;
     const int h = kModes[mode].h;
     while (running) {
@@ -259,9 +259,9 @@ void Pin::stream() {
         if (f->dev->unplugged) continue;
         std::vector<leap::SimHand> hands;
         if (n > 70) hands.push_back({60, 220, 10, 1, 0});
-        leap::renderSim(hands, small, ++n, 0, lit);
+        leap::renderSim(hands, picture, ++n, 0, lit);
         frame.resize(static_cast<size_t>(640) * 2 * static_cast<size_t>(h));
-        for (int y = 0; y < h; y++) memcpy(&frame[static_cast<size_t>(y) * 1280], &small[static_cast<size_t>(y * 240 / h) * 1280], 1280);
+        for (int y = 0; y < h; y++) memcpy(&frame[static_cast<size_t>(y) * 1280], &picture[static_cast<size_t>(y * 240 / h) * 1280], 1280);
         IMediaSample* s = nullptr;
         if (FAILED(alloc->GetBuffer(&s, nullptr, nullptr, 0))) break;
         BYTE* b = nullptr;

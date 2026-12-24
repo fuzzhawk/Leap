@@ -1,7 +1,6 @@
 name: build
 on:
   push:
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: write   # only used to attach the exe to a release when a v* tag is pushed
@@ -18,7 +17,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
           cmake -B build32 -A Win32
-          cmake --build build32 --config Release --parallel --target leapmidi midi_listen
+          cmake --build build32 --config Release --parallel --target midi_port midi_listen
           cmake -B build64 -A x64 "-DLEAPMIDI_DRIVER32=$PWD/build32/Release/leapmidi.dll"
           cmake --build build64 --config Release --parallel
 

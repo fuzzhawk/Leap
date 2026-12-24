@@ -248,7 +248,7 @@ void createControls() {
     label(L"Instrument", 0, 84, 80, P);
     combo(84, 80, 216, kMode, P);
     check(L"Two hands", 310, 82, 90, kTwoHands, P);
-    g.help = label(L"", 84, 108, 316, P, g.small, 32);
+    g.help = label(L"", 84, 108, 316, P, g.fine, 32);
     label(L"Key", 0, 146, 80, P);
     combo(84, 142, 60, kKey, P);
     combo(150, 142, 150, kScale, P);
@@ -273,19 +273,19 @@ void createControls() {
     button(L"Learn the empty background again (hands away)", 0, 280, 400, 25, kRelearn, P);
 
     label(L"Playing hand", 0, 326, 120, P, g.bold);
-    label(L"Sends", 212, 330, 60, P, g.small);
+    label(L"Sends", 212, 330, 60, P, g.fine);
     label(L"Other hand", 0, ccRowY(1, 0) - 20, 200, P, g.bold);
     for (int r = 0; r < 2; r++)
         for (int a = 0; a < kAxes; a++) {
             const double y = ccRowY(r, a);
-            label(wide(kAxisNames[a]), 0, y + 3, 84, P, g.small);
+            label(wide(kAxisNames[a]), 0, y + 3, 84, P, g.fine);
             combo(210, y - 1, 128, kCc + r * kAxes + a, P);
             button(L"Learn", 344, y - 1, 56, 21, kLearn + r * kAxes + a, P);
         }
 
     label(L"Stand the Leap on its long edge, facing a turntable about 15 cm away in front of a plain, distant background. "
           L"Objects of 3 to 12 cm with a matt, patterned surface work best; dust shiny or plain ones with flour or chalk.",
-          0, 50, 400, C, g.small, 48);
+          0, 50, 400, C, g.fine, 48);
     label(L"1", 0, 110, 14, C, g.bold);
     button(L"Store the empty scene", 18, 104, 218, 28, kScanEmpty, C);
     button(L"Print a turning dial", 244, 104, 156, 28, kScanDial, C);
@@ -316,7 +316,7 @@ void createControls() {
     label(L"Brightness", 0, 502, 116, C);
     slider(118, 499, 230, kScanExposure, C, 100, 6000);
     check(L"The Leap stands upside down (turn the picture upright)", 0, 530, 380, kScanFlip, C);
-    for (int i = 0; i < 5; i++) add(L"STATIC", L"", SS_RIGHT, 348, 398 + 26 * i, 52, 18, kLabel + 1 + i, C, g.small);
+    for (int i = 0; i < 5; i++) add(L"STATIC", L"", SS_RIGHT, 348, 398 + 26 * i, 52, 18, kLabel + 1 + i, C, g.fine);
 
     label(L"Input", 0, 614, 40, -1);
     add(L"BUTTON", L"Leap", BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 44, 612, 56, 20, kSrcLeap, -1);
@@ -324,7 +324,7 @@ void createControls() {
     add(L"BUTTON", L"Mouse", BS_AUTORADIOBUTTON, 168, 612, 64, 20, kSrcMouse, -1);
     button(L"Problem? Make a report", 244, 608, 156, 26, kReport, -1);
     g.status = label(L"", 0, 642, 400, -1, nullptr, 66);
-    g.midi = label(L"", 0, 712, 400, -1, g.small, 18);
+    g.midi = label(L"", 0, 712, 400, -1, g.fine, 18);
 
     std::vector<std::wstring> v;
     for (int i = 0; i < static_cast<int>(Mode::Count); i++) v.push_back(wide(kModeNames[i]));
@@ -459,7 +459,7 @@ void drawPlay(HDC dc) {
         swprintf_s(b, L"%.0f mm up, %s", static_cast<double>(h.y), h.open * 100 > static_cast<float>(g.settings.grip) ? L"open" : L"closed");
         const RECT tag = {cx - S(62), cy + r + S(5), cx + S(62), cy + r + S(24)};
         box(dc, tag, kBack);
-        text(dc, b, tag, c, DT_CENTER | DT_VCENTER | DT_SINGLELINE, g.small);
+        text(dc, b, tag, c, DT_CENTER | DT_VCENTER | DT_SINGLELINE, g.fine);
     }
 
     if (v.learningBackground)
@@ -486,7 +486,7 @@ void drawPlay(HDC dc) {
             const bool loud = here && (g.settings.mode == Mode::Drums ? v.sinceHit < 0.12 : !v.sounding.empty());
             box(dc, c, loud ? kCyan : here ? RGB(58, 84, 98) : kCell);
             if (w >= S(24) || Instrument::zoneNote(g.settings, i) % 12 == g.settings.key % 12)
-                text(dc, wide(Instrument::zoneName(g.settings, i)), {c.left - S(6), c.top, c.right + S(6), c.bottom}, loud ? kBack : kInk, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP, g.small);
+                text(dc, wide(Instrument::zoneName(g.settings, i)), {c.left - S(6), c.top, c.right + S(6), c.bottom}, loud ? kBack : kInk, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOCLIP, g.fine);
         }
         if (v.active[0]) {
             const int x = strip.left + static_cast<int>(v.axis[0][kAxisX] * (strip.right - strip.left));
@@ -497,7 +497,7 @@ void drawPlay(HDC dc) {
     for (int note : v.sounding) now += (now.empty() ? L"Playing " : L"  ") + wide(kNoteNames[note % 12]) + std::to_wstring(note / 12 - 1);
     text(dc, now, rc(30, 604, 640, 30), kCyan, DT_CENTER | DT_VCENTER | DT_SINGLELINE, g.bold);
     text(dc, L"Play 10 to 40 cm above the Leap. If moving right goes left here, tick Flip left-right.",
-         rc(30, 640, 640, 40), kDim, DT_CENTER | DT_WORDBREAK, g.small);
+         rc(30, 640, 640, 40), kDim, DT_CENTER | DT_WORDBREAK, g.fine);
 }
 
 void drawMeters(HDC dc) {
@@ -521,7 +521,7 @@ void drawScan(HDC dc) {
             g.meshDirty = false, g.meshSeen = v.meshVersion, g.meshW = w, g.meshH = h;
         }
         blit(dc, g.meshPx, w, h, im, false);
-        text(dc, L"Drag to turn, wheel to zoom", rc(30, 470, 640, 20), kDim, DT_CENTER | DT_SINGLELINE, g.small);
+        text(dc, L"Drag to turn, wheel to zoom", rc(30, 470, 640, 20), kDim, DT_CENTER | DT_SINGLELINE, g.fine);
     } else if (v.image.size() == static_cast<size_t>(kScanW) * kScanH) {
         std::vector<uint32_t> px(v.image.size());
         for (size_t i = 0; i < px.size(); i++) px[i] = v.image[i] * 0x010101u;
@@ -567,7 +567,7 @@ void drawScan(HDC dc) {
             }
         blit(dc, px, w, h, dm, false);
     }
-    text(dc, L"Depth of the last shot (red = near, dark = not found)", rc(30, 660, 210, 40), kDim, DT_WORDBREAK, g.small);
+    text(dc, L"Depth of the last shot (red = near, dark = not found)", rc(30, 660, 210, 40), kDim, DT_WORDBREAK, g.fine);
 
     // Shots taken around the turn.
     const int cx = S(330), cy = S(581), r = S(58);
@@ -877,7 +877,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     };
     g.font = font(12, FW_NORMAL);
     g.bold = font(13, FW_SEMIBOLD);
-    g.small = font(11, FW_NORMAL);
+    g.fine = font(11, FW_NORMAL);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof wc;
